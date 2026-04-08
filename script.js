@@ -18,6 +18,7 @@ const personajeSelect = document.getElementById('personajeSelect');
 const drawModeBtn = document.getElementById('drawMode');
 const clearSelectionBtn = document.getElementById('clearSelection');
 const saveDataBtn = document.getElementById('saveData');
+const downloadDataBtn = document.getElementById('downloadData');
 const imageUpload = document.getElementById('imageUpload');
 const uploadStatus = document.getElementById('uploadStatus');
 const canvas = document.getElementById('canvas');
@@ -137,6 +138,7 @@ function setupEventListeners() {
   drawModeBtn.addEventListener('click', toggleDrawMode);
   clearSelectionBtn.addEventListener('click', cancelDrawing);
   saveDataBtn.addEventListener('click', saveMappings);
+  downloadDataBtn.addEventListener('click', downloadMappings);
   imageUpload.addEventListener('change', onImageUpload);
 
   canvas.addEventListener('mousedown', onCanvasMouseDown);
@@ -390,6 +392,9 @@ function updateRecuadrosList() {
 
   recuadrosList.innerHTML = '';
 
+  // Habilitar botón de descargar si hay cualquier mapeo
+  downloadDataBtn.disabled = state.mappings.mappings.length === 0;
+
   if (!imageMapping || !imageMapping.recuadros || imageMapping.recuadros.length === 0) {
     const li = document.createElement('li');
     li.className = 'empty-message';
@@ -442,6 +447,19 @@ async function saveMappings() {
     console.error('Error saving mappings:', error);
     updateStatus('✗ Error al guardar los datos');
   }
+}
+
+function downloadMappings() {
+  const dataStr = JSON.stringify(state.mappings, null, 2);
+  const dataBlob = new Blob([dataStr], { type: 'application/json' });
+  const url = URL.createObjectURL(dataBlob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `mappings_${new Date().toISOString().split('T')[0]}.json`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
 }
 
 function updateStatus(message) {

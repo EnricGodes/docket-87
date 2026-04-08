@@ -109,6 +109,15 @@ select:focus {
   background: #218838;
 }
 
+.btn-info {
+  background: #17a2b8;
+  color: white;
+}
+
+.btn-info:hover:not(:disabled) {
+  background: #138496;
+}
+
 .info {
   background: #e7f3ff;
   border-left: 4px solid #007bff;
