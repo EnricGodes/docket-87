@@ -1,0 +1,413 @@
+// Global state
+const state = {
+  currentImage: null,
+  currentImageFile: null,
+  images: [],
+  personajes: [],
+  mappings: { mappings: [] },
+  drawingMode: false,
+  isDrawing: false,
+  startX: 0,
+  startY: 0,
+  currentPersonajeId: null,
+};
+
+// DOM elements
+const imageSelect = document.getElementById('imageSelect');
+const personajeSelect = document.getElementById('personajeSelect');
+const drawModeBtn = document.getElementById('drawMode');
+const clearSelectionBtn = document.getElementById('clearSelection');
+const saveDataBtn = document.getElementById('saveData');
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+const status = document.getElementById('status');
+const recuadrosList = document.getElementById('recuadrosList');
+const tooltip = document.getElementById('tooltip');
+
+// Initialize
+document.addEventListener('DOMContentLoaded', async () => {
+  await loadImages();
+  await loadPersonajes();
+  await loadMappings();
+  setupEventListeners();
+});
+
+async function loadImages() {
+  try {
+    const response = await fetch('/api/images');
+    state.images = await response.json();
+    populateImageSelect();
+  } catch (error) {
+    console.error('Error loading images:', error);
+    status.textContent = 'Error al cargar imágenes';
+  }
+}
+
+async function loadPersonajes() {
+  try {
+    const response = await fetch('data/personajes.json');
+    state.personajes = await response.json();
+    populatePersonajeSelect();
+  } catch (error) {
+    console.error('Error loading personajes:', error);
+    status.textContent = 'Error al cargar personajes';
+  }
+}
+
+async function loadMappings() {
+  try {
+    const response = await fetch('data/mappings.json');
+    state.mappings = await response.json();
+  } catch (error) {
+    console.warn('No mappings found, creating new:', error);
+  }
+}
+
+function populateImageSelect() {
+  imageSelect.innerHTML = '<option value="">-- Carga una imagen --</option>';
+  state.images.forEach(img => {
+    const option = document.createElement('option');
+    option.value = img;
+    option.textContent = img;
+    imageSelect.appendChild(option);
+  });
+}
+
+function populatePersonajeSelect() {
+  personajeSelect.innerHTML = '<option value="">-- Selecciona personaje --</option>';
+  state.personajes.forEach(p => {
+    const option = document.createElement('option');
+    option.value = p.id;
+    option.textContent = `${p.nombre} (${p.descripcion})`;
+    personajeSelect.appendChild(option);
+  });
+}
+
+function setupEventListeners() {
+  imageSelect.addEventListener('change', onImageSelected);
+  personajeSelect.addEventListener('change', onPersonajeSelected);
+  drawModeBtn.addEventListener('click', toggleDrawMode);
+  clearSelectionBtn.addEventListener('click', cancelDrawing);
+  saveDataBtn.addEventListener('click', saveMappings);
+
+  canvas.addEventListener('mousedown', onCanvasMouseDown);
+  canvas.addEventListener('mousemove', onCanvasMouseMove);
+  canvas.addEventListener('mouseup', onCanvasMouseUp);
+  canvas.addEventListener('mouseout', onCanvasMouseOut);
+}
+
+async function onImageSelected(e) {
+  const imageName = e.target.value;
+  if (!imageName) {
+    canvas.style.display = 'none';
+    state.currentImage = null;
+    state.currentImageFile = null;
+    updateStatus('Selecciona una imagen');
+    return;
+  }
+
+  try {
+    const response = await fetch(`/api/image/${imageName}`);
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+
+    const img = new Image();
+    img.onload = () => {
+      state.currentImage = img;
+      state.currentImageFile = imageName;
+      canvas.width = img.width;
+      canvas.height = img.height;
+
+      // Draw image on canvas
+      ctx.drawImage(img, 0, 0);
+
+      // Draw existing recuadros for this image
+      drawExistingRecuadros();
+
+      canvas.classList.add('active');
+      drawModeBtn.disabled = false;
+      updateStatus(`Imagen cargada: ${imageName} (${img.width}x${img.height}px)`);
+      updateRecuadrosList();
+    };
+    img.src = url;
+  } catch (error) {
+    console.error('Error loading image:', error);
+    updateStatus('Error al cargar la imagen');
+  }
+}
+
+function onPersonajeSelected(e) {
+  state.currentPersonajeId = e.target.value ? parseInt(e.target.value) : null;
+}
+
+function toggleDrawMode() {
+  if (!state.currentImage) {
+    updateStatus('Primero selecciona una imagen');
+    return;
+  }
+
+  if (!state.currentPersonajeId) {
+    updateStatus('Primero selecciona un personaje');
+    return;
+  }
+
+  state.drawingMode = !state.drawingMode;
+  drawModeBtn.classList.toggle('active');
+
+  if (state.drawingMode) {
+    updateStatus('Dibuja un recuadro en la imagen (haz clic y arrastra)');
+    drawModeBtn.textContent = 'Cancelar dibujo';
+  } else {
+    updateStatus('Modo dibujo desactivado');
+    drawModeBtn.textContent = 'Activar dibujo de recuadro';
+  }
+}
+
+function cancelDrawing() {
+  state.drawingMode = false;
+  state.isDrawing = false;
+  drawModeBtn.classList.remove('active');
+  drawModeBtn.textContent = 'Activar dibujo de recuadro';
+  clearSelectionBtn.disabled = true;
+  updateStatus('Selección cancelada');
+  redrawCanvas();
+}
+
+function onCanvasMouseDown(e) {
+  if (!state.drawingMode) return;
+
+  state.isDrawing = true;
+  const rect = canvas.getBoundingClientRect();
+  state.startX = e.clientX - rect.left;
+  state.startY = e.clientY - rect.top;
+
+  clearSelectionBtn.disabled = false;
+}
+
+function onCanvasMouseMove(e) {
+  if (!state.isDrawing) {
+    updateTooltip(null);
+    return;
+  }
+
+  const rect = canvas.getBoundingClientRect();
+  const currentX = e.clientX - rect.left;
+  const currentY = e.clientY - rect.top;
+
+  redrawCanvas();
+
+  // Draw preview rectangle
+  const width = currentX - state.startX;
+  const height = currentY - state.startY;
+
+  ctx.strokeStyle = '#007bff';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([5, 5]);
+  ctx.strokeRect(state.startX, state.startY, width, height);
+  ctx.setLineDash([]);
+
+  // Show tooltip with dimensions
+  const displayWidth = Math.abs(width);
+  const displayHeight = Math.abs(height);
+  updateTooltip(`${Math.round(displayWidth)}x${Math.round(displayHeight)}px`, e);
+}
+
+function onCanvasMouseUp(e) {
+  if (!state.isDrawing) return;
+
+  const rect = canvas.getBoundingClientRect();
+  const endX = e.clientX - rect.left;
+  const endY = e.clientY - rect.top;
+
+  const width = endX - state.startX;
+  const height = endY - state.startY;
+
+  if (Math.abs(width) > 10 && Math.abs(height) > 10) {
+    saveRecuadro(
+      Math.min(state.startX, endX),
+      Math.min(state.startY, endY),
+      Math.abs(width),
+      Math.abs(height)
+    );
+
+    state.drawingMode = false;
+    drawModeBtn.classList.remove('active');
+    drawModeBtn.textContent = 'Activar dibujo de recuadro';
+    clearSelectionBtn.disabled = true;
+    updateStatus('Recuadro guardado');
+  }
+
+  state.isDrawing = false;
+  redrawCanvas();
+  updateTooltip(null);
+}
+
+function onCanvasMouseOut() {
+  updateTooltip(null);
+}
+
+function saveRecuadro(x, y, width, height) {
+  const imageWidth = state.currentImage.width;
+  const imageHeight = state.currentImage.height;
+
+  // Normalize coordinates
+  const normalized = {
+    x: x / imageWidth,
+    y: y / imageHeight,
+    width: width / imageWidth,
+    height: height / imageHeight,
+  };
+
+  // Find or create mapping for this image
+  let imageMapping = state.mappings.mappings.find(m => m.foto === state.currentImageFile);
+
+  if (!imageMapping) {
+    imageMapping = {
+      id: generateUUID(),
+      foto: state.currentImageFile,
+      dimensions: {
+        width: imageWidth,
+        height: imageHeight,
+      },
+      recuadros: [],
+    };
+    state.mappings.mappings.push(imageMapping);
+  }
+
+  const personaje = state.personajes.find(p => p.id === state.currentPersonajeId);
+
+  imageMapping.recuadros.push({
+    id: generateUUID(),
+    personaje_id: state.currentPersonajeId,
+    personaje_nombre: personaje.nombre,
+    x: normalized.x,
+    y: normalized.y,
+    width: normalized.width,
+    height: normalized.height,
+  });
+
+  saveDataBtn.disabled = false;
+  updateRecuadrosList();
+  redrawCanvas();
+}
+
+function drawExistingRecuadros() {
+  const imageMapping = state.mappings.mappings.find(m => m.foto === state.currentImageFile);
+  if (!imageMapping || !imageMapping.recuadros) return;
+
+  const imageWidth = state.currentImage.width;
+  const imageHeight = state.currentImage.height;
+
+  imageMapping.recuadros.forEach((rect, index) => {
+    const x = rect.x * imageWidth;
+    const y = rect.y * imageHeight;
+    const w = rect.width * imageWidth;
+    const h = rect.height * imageHeight;
+
+    // Draw rectangle with number
+    ctx.strokeStyle = '#28a745';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x, y, w, h);
+
+    // Draw label background
+    ctx.fillStyle = 'rgba(40, 167, 69, 0.9)';
+    ctx.fillRect(x, y - 25, 150, 25);
+
+    // Draw label text
+    ctx.fillStyle = 'white';
+    ctx.font = 'bold 12px Arial';
+    ctx.fillText(`${index + 1}. ${rect.personaje_nombre}`, x + 5, y - 8);
+  });
+}
+
+function redrawCanvas() {
+  if (!state.currentImage) return;
+
+  ctx.drawImage(state.currentImage, 0, 0);
+  drawExistingRecuadros();
+}
+
+function updateRecuadrosList() {
+  const imageMapping = state.mappings.mappings.find(m => m.foto === state.currentImageFile);
+
+  recuadrosList.innerHTML = '';
+
+  if (!imageMapping || !imageMapping.recuadros || imageMapping.recuadros.length === 0) {
+    const li = document.createElement('li');
+    li.className = 'empty-message';
+    li.textContent = 'No hay recuadros aún';
+    recuadrosList.appendChild(li);
+    return;
+  }
+
+  imageMapping.recuadros.forEach((rect, index) => {
+    const li = document.createElement('li');
+    li.innerHTML = `
+      <span>${index + 1}. ${rect.personaje_nombre} - (${Math.round(rect.x * 100)}%, ${Math.round(rect.y * 100)}%) - ${Math.round(rect.width * 100)}%x${Math.round(rect.height * 100)}%</span>
+      <button class="delete-btn" onclick="deleteRecuadro('${state.currentImageFile}', '${rect.id}')">Eliminar</button>
+    `;
+    recuadrosList.appendChild(li);
+  });
+}
+
+function deleteRecuadro(foto, rectId) {
+  const imageMapping = state.mappings.mappings.find(m => m.foto === foto);
+  if (!imageMapping) return;
+
+  imageMapping.recuadros = imageMapping.recuadros.filter(r => r.id !== rectId);
+
+  if (imageMapping.recuadros.length === 0) {
+    state.mappings.mappings = state.mappings.mappings.filter(m => m.foto !== foto);
+  }
+
+  updateRecuadrosList();
+  redrawCanvas();
+}
+
+async function saveMappings() {
+  try {
+    const response = await fetch('/api/save-mappings', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(state.mappings),
+    });
+
+    if (response.ok) {
+      updateStatus('✓ Datos guardados correctamente');
+      saveDataBtn.disabled = true;
+    } else {
+      updateStatus('✗ Error al guardar los datos');
+    }
+  } catch (error) {
+    console.error('Error saving mappings:', error);
+    updateStatus('✗ Error al guardar los datos');
+  }
+}
+
+function updateStatus(message) {
+  status.textContent = message;
+}
+
+function updateTooltip(text, event) {
+  if (!text) {
+    tooltip.classList.remove('show');
+    return;
+  }
+
+  tooltip.textContent = text;
+  tooltip.classList.add('show');
+
+  const rect = canvas.getBoundingClientRect();
+  tooltip.style.left = (event.clientX - rect.left + 10) + 'px';
+  tooltip.style.top = (event.clientY - rect.top - 30) + 'px';
+}
+
+function generateUUID() {
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+    const r = Math.random() * 16 | 0;
+    const v = c === 'x' ? r : (r & 0x3 | 0x8);
+    return v.toString(16);
+  });
+}

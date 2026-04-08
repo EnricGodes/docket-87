@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mapeador de Personajes</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="container">
+    <h1>Mapeador de Personajes</h1>
+
+    <div class="controls">
+      <div class="section">
+        <label for="imageSelect">Selecciona una imagen:</label>
+        <select id="imageSelect">
+          <option value="">-- Carga una imagen --</option>
+        </select>
+      </div>
+
+      <div class="section">
+        <label for="personajeSelect">Selecciona un personaje:</label>
+        <select id="personajeSelect">
+          <option value="">-- Selecciona personaje --</option>
+        </select>
+      </div>
+
+      <div class="section">
+        <button id="drawMode" class="btn btn-primary" disabled>Activar dibujo de recuadro</button>
+        <button id="clearSelection" class="btn btn-secondary" disabled>Cancelar selección</button>
+      </div>
+
+      <div class="section info">
+        <p id="status">Selecciona una imagen para empezar</p>
+      </div>
+
+      <div class="section">
+        <button id="saveData" class="btn btn-success" disabled>Guardar datos</button>
+      </div>
+    </div>
+
+    <div class="canvas-container">
+      <canvas id="canvas"></canvas>
+      <div id="tooltip" class="tooltip"></div>
+    </div>
+
+    <div class="recuadros-list">
+      <h3>Recuadros mapeados:</h3>
+      <ul id="recuadrosList"></ul>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>

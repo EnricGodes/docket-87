@@ -1,0 +1,4 @@
+{
+  "_info": "Las coordenadas (x, y, width, height) son normalizadas (0-1). Para escalar a otra resolución: actual_value = normalized_value * image_dimension. Las dimensiones originales se guardan para detectar cambios de escala.",
+  "mappings": []
+}

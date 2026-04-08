@@ -1,0 +1,13 @@
+{
+  "name": "mapeador-personajes",
+  "version": "1.0.0",
+  "description": "App web para mapear personajes en imágenes",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "keywords": ["mapping", "images", "characters"],
+  "author": "",
+  "license": "MIT"
+}
