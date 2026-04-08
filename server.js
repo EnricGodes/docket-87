@@ -71,6 +71,54 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  // API: Upload image
+  if (pathname === '/api/upload-image' && req.method === 'POST') {
+    const boundary = req.headers['content-type'].split('boundary=')[1];
+    let body = '';
+
+    req.on('data', chunk => {
+      body += chunk.toString('binary');
+    });
+
+    req.on('end', () => {
+      try {
+        const parts = body.split('--' + boundary);
+
+        for (let part of parts) {
+          if (part.includes('Content-Disposition: form-data')) {
+            // Extract filename
+            const filenameMatch = part.match(/filename="([^"]+)"/);
+            if (!filenameMatch) continue;
+
+            let filename = filenameMatch[1];
+            // Add timestamp to avoid overwrites
+            const ext = path.extname(filename);
+            const nameWithoutExt = path.basename(filename, ext);
+            filename = `${nameWithoutExt}_${Date.now()}${ext}`;
+
+            // Extract file content
+            const contentStart = part.indexOf('\r\n\r\n') + 4;
+            const contentEnd = part.lastIndexOf('\r\n');
+            const fileContent = Buffer.from(part.substring(contentStart, contentEnd), 'binary');
+
+            const filePath = path.join(PICTURES_DIR, filename);
+            fs.writeFileSync(filePath, fileContent);
+
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ success: true, filename }));
+            return;
+          }
+        }
+
+        throw new Error('No file found in upload');
+      } catch (error) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: error.message }));
+      }
+    });
+    return;
+  }
+
   // API: Save mappings
   if (pathname === '/api/save-mappings' && req.method === 'POST') {
     let body = '';

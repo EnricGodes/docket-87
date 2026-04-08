@@ -18,6 +18,8 @@ const personajeSelect = document.getElementById('personajeSelect');
 const drawModeBtn = document.getElementById('drawMode');
 const clearSelectionBtn = document.getElementById('clearSelection');
 const saveDataBtn = document.getElementById('saveData');
+const imageUpload = document.getElementById('imageUpload');
+const uploadStatus = document.getElementById('uploadStatus');
 const canvas = document.getElementById('canvas');
 const ctx = canvas.getContext('2d');
 const status = document.getElementById('status');
@@ -63,6 +65,52 @@ async function loadMappings() {
   }
 }
 
+async function onImageUpload(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+
+  uploadStatus.textContent = 'Subiendo...';
+  uploadStatus.style.color = '#007bff';
+
+  const formData = new FormData();
+  formData.append('file', file);
+
+  try {
+    const response = await fetch('/api/upload-image', {
+      method: 'POST',
+      body: formData,
+    });
+
+    if (!response.ok) throw new Error('Error al subir imagen');
+
+    const result = await response.json();
+    uploadStatus.textContent = '✓ Imagen subida';
+    uploadStatus.style.color = '#28a745';
+
+    // Recargar lista de imágenes
+    await loadImages();
+
+    // Seleccionar la imagen recién subida
+    imageSelect.value = result.filename;
+    imageSelect.dispatchEvent(new Event('change'));
+
+    // Limpiar input
+    imageUpload.value = '';
+
+    // Limpiar mensaje después de 3 segundos
+    setTimeout(() => {
+      uploadStatus.textContent = '';
+    }, 3000);
+  } catch (error) {
+    console.error('Error uploading image:', error);
+    uploadStatus.textContent = '✗ Error al subir';
+    uploadStatus.style.color = '#dc3545';
+    setTimeout(() => {
+      uploadStatus.textContent = '';
+    }, 3000);
+  }
+}
+
 function populateImageSelect() {
   imageSelect.innerHTML = '<option value="">-- Carga una imagen --</option>';
   state.images.forEach(img => {
@@ -89,6 +137,7 @@ function setupEventListeners() {
   drawModeBtn.addEventListener('click', toggleDrawMode);
   clearSelectionBtn.addEventListener('click', cancelDrawing);
   saveDataBtn.addEventListener('click', saveMappings);
+  imageUpload.addEventListener('change', onImageUpload);
 
   canvas.addEventListener('mousedown', onCanvasMouseDown);
   canvas.addEventListener('mousemove', onCanvasMouseMove);
@@ -178,8 +227,11 @@ function onCanvasMouseDown(e) {
 
   state.isDrawing = true;
   const rect = canvas.getBoundingClientRect();
-  state.startX = e.clientX - rect.left;
-  state.startY = e.clientY - rect.top;
+  const scaleX = canvas.width / rect.width;
+  const scaleY = canvas.height / rect.height;
+
+  state.startX = (e.clientX - rect.left) * scaleX;
+  state.startY = (e.clientY - rect.top) * scaleY;
 
   clearSelectionBtn.disabled = false;
 }
@@ -191,8 +243,11 @@ function onCanvasMouseMove(e) {
   }
 
   const rect = canvas.getBoundingClientRect();
-  const currentX = e.clientX - rect.left;
-  const currentY = e.clientY - rect.top;
+  const scaleX = canvas.width / rect.width;
+  const scaleY = canvas.height / rect.height;
+
+  const currentX = (e.clientX - rect.left) * scaleX;
+  const currentY = (e.clientY - rect.top) * scaleY;
 
   redrawCanvas();
 
@@ -216,8 +271,11 @@ function onCanvasMouseUp(e) {
   if (!state.isDrawing) return;
 
   const rect = canvas.getBoundingClientRect();
-  const endX = e.clientX - rect.left;
-  const endY = e.clientY - rect.top;
+  const scaleX = canvas.width / rect.width;
+  const scaleY = canvas.height / rect.height;
+
+  const endX = (e.clientX - rect.left) * scaleX;
+  const endY = (e.clientY - rect.top) * scaleY;
 
   const width = endX - state.startX;
   const height = endY - state.startY;
