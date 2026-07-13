@@ -16,5 +16,6 @@
   { "id": 15, "nombre": "Alicia Baidal", "descripcion": "" },
   { "id": 16, "nombre": "Manuel Sánchez", "descripcion": "Empleado doméstico." },
   { "id": 17, "nombre": "Adela Ruiz", "descripcion": "Fiscal adjunta." },
-  { "id": 18, "nombre": "Ana Salas", "descripcion": "" }
+  { "id": 18, "nombre": "Ana Salas", "descripcion": "" },
+  { "id": 19, "nombre": "Señuelo", "descripcion": "" }
 ]
